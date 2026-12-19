@@ -1,0 +1,21 @@
+[general]
+name=Park 3D & CCTV Twin
+qgisMinimumVersion=3.16
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Universal 3D visualization of parks/boundaries, trees, CCTV models (Bullet, Dome, 360°), FOV cones, base maps, and tree-obstruction analysis.
+version=1.0.0
+author=Nikunj Salve
+email=nksalve.work@gmail.com
+about=Exports any QGIS boundary, tree, CCTV camera, gate, and light pole layers to an interactive Three.js 3D web twin with automatic UTM metric projection, Satellite/Street/Dark base maps, Camera POV, and Tree-Obstruction line-of-sight analysis.
+category=Web
+icon=icon.png
+homepage=https://github.com/nksalve/park_3d_cctv_twin
+tracker=https://github.com/nksalve/park_3d_cctv_twin/issues
+repository=https://github.com/nksalve/park_3d_cctv_twin
+experimental=False
+deprecated=False
+hasProcessingProvider=no
+license=GPL-2.0-or-later
+changelog=1.0.0 - Initial release with universal 3D City & Park Twin builder, CCTV FOV cones, base maps, light/dark UI themes, extent-only export, and tree-obstruction analysis.
+tags=3d,cctv,trees,obstruction,threejs,basemap,surveillance

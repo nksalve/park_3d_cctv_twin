@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delhi Park 3D — Trees &amp; CCTV Surveillance Twin</title>
+  <link rel="stylesheet" href="style.css?v=light1" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <div id="pov-banner" class="pov-banner">
+    <span id="pov-label">Camera POV Active</span>
+    <button id="pov-exit-btn" class="pov-exit">Exit POV</button>
+  </div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div>
+        <h1>Delhi Park 3D Twin</h1>
+        <p>Metric EPSG:32643 · Trees &amp; CCTV</p>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="theme-btn" class="icon-btn" title="Toggle Dark/Light UI">🌙</button>
+        <button id="collapse-btn" class="icon-btn" title="Collapse sidebar">◀</button>
+      </div>
+    </div>
+
+    <div class="sidebar-body">
+      <div>
+        <div class="section-title">Site Summary</div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val" id="stat-trees" style="color: var(--tree)">—</div>
+            <div class="stat-lbl">Trees</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="stat-cctv" style="color: var(--accent)">—</div>
+            <div class="stat-lbl">CCTV</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="stat-infra" style="color: var(--gate)">—</div>
+            <div class="stat-lbl">Gates/Poles</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Fly To Park</div>
+        <div class="btn-group" id="park-buttons">
+          <button class="pill-btn active" data-park="all">All Parks</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Base Map</div>
+        <div class="btn-group" id="basemap-buttons">
+          <button class="pill-btn active" data-basemap="satellite">Satellite</button>
+          <button class="pill-btn" data-basemap="street">Street</button>
+          <button class="pill-btn" data-basemap="dark">Dark</button>
+          <button class="pill-btn" data-basemap="none">Grid</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Lighting</div>
+        <div class="btn-group" id="lighting-buttons">
+          <button class="pill-btn active" data-mode="day">Day</button>
+          <button class="pill-btn" data-mode="sunset">Sunset</button>
+          <button class="pill-btn" data-mode="night">Night</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">3D Layers</div>
+        <div class="layer-list">
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #94a3b8"></span>Buildings</span>
+            <span><span class="layer-count" id="cnt-buildings">0</span><input type="checkbox" data-layer="buildings" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #475569"></span>Roads &amp; Bridges</span>
+            <span><span class="layer-count" id="cnt-roads">0</span><input type="checkbox" data-layer="roads" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #0284c7"></span>Water Bodies</span>
+            <span><span class="layer-count" id="cnt-water">0</span><input type="checkbox" data-layer="water" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: var(--tree)"></span>Trees</span>
+            <span><span class="layer-count" id="cnt-trees">0</span><input type="checkbox" data-layer="trees" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: var(--bullet)"></span>Bullet CCTV</span>
+            <span><span class="layer-count" id="cnt-bullet">0</span><input type="checkbox" data-layer="bullet" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: var(--dome)"></span>Dome CCTV</span>
+            <span><span class="layer-count" id="cnt-dome">0</span><input type="checkbox" data-layer="dome" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: var(--pano)"></span>360° Panoramic</span>
+            <span><span class="layer-count" id="cnt-pano">0</span><input type="checkbox" data-layer="pano" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #38bdf8"></span>FOV Coverage Cones</span>
+            <span><input type="checkbox" data-layer="fov" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: var(--gate)"></span>Entry / Exit Gates</span>
+            <span><span class="layer-count" id="cnt-gates">0</span><input type="checkbox" data-layer="gates" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: var(--pole)"></span>Light Poles</span>
+            <span><span class="layer-count" id="cnt-poles">0</span><input type="checkbox" data-layer="poles" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #10b981"></span>Signals &amp; Furniture</span>
+            <span><span class="layer-count" id="cnt-furniture">0</span><input type="checkbox" data-layer="furniture" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #f43f5e"></span>Utilities &amp; Pipes</span>
+            <span><span class="layer-count" id="cnt-utilities">0</span><input type="checkbox" data-layer="utilities" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #ef4444"></span>Tree Obstruction Rays</span>
+            <span><input type="checkbox" data-layer="obstruction" checked /></span>
+          </label>
+          <label class="layer-item">
+            <span class="layer-left"><span class="dot" style="background: #cbd5e1"></span>Park Labels</span>
+            <span><input type="checkbox" data-layer="labels" checked /></span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">CCTV Directory (Click to Inspect)</div>
+        <div class="filter-pills" id="sev-filters">
+          <button class="filter-pill active" data-sev="all">All (35)</button>
+          <button class="filter-pill" data-sev="Severe">Severe</button>
+          <button class="filter-pill" data-sev="Moderate">Mod</button>
+          <button class="filter-pill" data-sev="Clear">Clear</button>
+        </div>
+        <input id="cam-search" class="cam-search" type="text" placeholder="Filter by #, type, or park..." />
+        <div id="cam-list" class="cam-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <button id="expand-btn" class="sidebar-toggle">☰ Controls</button>
+
+  <aside id="inspector" class="inspector">
+    <div class="inspector-header">
+      <div>
+        <span id="insp-badge" class="inspector-badge">CCTV</span>
+        <div id="insp-title" class="inspector-title">Camera #1</div>
+        <div id="insp-sub" class="inspector-sub">Park Name</div>
+      </div>
+      <button id="insp-close" class="icon-btn" title="Close">✕</button>
+    </div>
+    <div id="insp-body" class="inspector-body"></div>
+    <div id="insp-actions" class="inspector-actions"></div>
+  </aside>
+
+  <div class="help-bar">
+    <b>Left-Drag</b> Orbit · <b>Right-Drag</b> Pan · <b>Scroll</b> Zoom · <b>Click</b> CCTV / Gate / Pole to inspect
+  </div>
+
+  <script type="module" src="app.js?v=light1"></script>
+</body>
+</html>
