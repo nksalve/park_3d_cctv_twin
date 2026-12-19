@@ -680,7 +680,7 @@ class DelhiPark3DApp {
           this.layers.buildings.add(pent, tank, solar);
         }
 
-        const entry = { kind: 'building', data: b };
+        const entry = { kind: 'building', data: b, mesh, origH: h, baseY };
         mesh.userData.entry = entry;
         this.pickables.push(mesh);
       });
@@ -828,7 +828,7 @@ class DelhiPark3DApp {
     const rand = mulberry32(42);
 
     // Trunk InstancedMesh
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.36, 1, 7);
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.44, 1, 8);
     trunkGeo.translate(0, 0.5, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.95 });
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
@@ -851,6 +851,7 @@ class DelhiPark3DApp {
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
     const greens = [0x15803d, 0x16a34a, 0x22c55e, 0x166534, 0x4d7c0f, 0x0d9488];
+    const treeMeta = [];
 
     trees.forEach((t, i) => {
       const sp = (t.species || '').toLowerCase();
@@ -859,39 +860,36 @@ class DelhiPark3DApp {
       let canopyR = t.canopy_radius || (2.0 + rand() * 1.8);
       let canopyH = canopyR * (0.85 + rand() * 0.45);
       if (archetype === 1) {
-        // Tall slender Ashoka / Conifer
-        trunkH = 1.6 + rand() * 1.0;
-        canopyR *= 0.65;
-        canopyH *= 2.1;
+        trunkH = 2.0 + rand() * 0.8;
+        canopyR *= 0.62;
+        canopyH *= 1.65;
       } else if (archetype === 2) {
-        // Tall Palm silhouette
         trunkH = 5.5 + rand() * 2.5;
         canopyR *= 1.15;
         canopyH *= 0.42;
       }
       const rotY = rand() * Math.PI * 2;
+      const trunkS = 0.8 + rand() * 0.5;
+      const tiltX = archetype === 2 ? (rand() - 0.5) * 0.06 : 0;
+      const tiltZ = archetype === 2 ? (rand() - 0.5) * 0.06 : 0;
+      const offX = (rand() - 0.5) * 0.4;
+      const offZ = (rand() - 0.5) * 0.4;
+      treeMeta.push({ t, archetype, trunkH, canopyR, canopyH, rotY, trunkS, tiltX, tiltZ, offX, offZ });
 
-      // Trunk
-      dummy.position.set(t.x, (t.base_elev || 0) + PARK_Y, t.z);
-      dummy.rotation.set(archetype === 2 ? (rand() - 0.5) * 0.12 : 0, rotY, archetype === 2 ? (rand() - 0.5) * 0.12 : 0);
-      dummy.scale.set(0.8 + rand() * 0.5, trunkH, 0.8 + rand() * 0.5);
+      dummy.position.set(t.x, PARK_Y - 0.15, t.z);
+      dummy.rotation.set(tiltX, rotY, tiltZ);
+      dummy.scale.set(trunkS, trunkH, trunkS);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      // Lower canopy
-      dummy.position.set(t.x, (t.base_elev || 0) + PARK_Y + trunkH + canopyH * 0.5, t.z);
-      dummy.rotation.set(rand() * 0.15, rotY, rand() * 0.15);
+      dummy.position.set(t.x, PARK_Y + trunkH * 0.72 + canopyH * 0.35, t.z);
+      dummy.rotation.set(0, rotY, 0);
       dummy.scale.set(canopyR, canopyH, canopyR);
       dummy.updateMatrix();
       canopy1Inst.setMatrixAt(i, dummy.matrix);
 
-      // Upper canopy
-      dummy.position.set(
-        t.x + (rand() - 0.5) * 0.4,
-        (t.base_elev || 0) + PARK_Y + trunkH + canopyH * 1.15,
-        t.z + (rand() - 0.5) * 0.4
-      );
-      dummy.rotation.set(rand() * 0.2, rotY + 1.1, rand() * 0.2);
+      dummy.position.set(t.x + offX, PARK_Y + trunkH * 0.72 + canopyH * 0.92, t.z + offZ);
+      dummy.rotation.set(0, rotY + 1.1, 0);
       dummy.scale.set(canopyR * (archetype === 1 ? 0.65 : 0.88), canopyH * 0.85, canopyR * (archetype === 1 ? 0.65 : 0.88));
       dummy.updateMatrix();
       canopy2Inst.setMatrixAt(i, dummy.matrix);
@@ -909,7 +907,45 @@ class DelhiPark3DApp {
     canopy1Inst.instanceColor.needsUpdate = true;
     canopy2Inst.instanceColor.needsUpdate = true;
 
+    trunkInst.userData.isTreeInst = true;
+    canopy1Inst.userData.isTreeInst = true;
+    canopy2Inst.userData.isTreeInst = true;
+    this.treeData = { trunkInst, canopy1Inst, canopy2Inst, treeMeta };
+    this.pickables.push(trunkInst, canopy1Inst, canopy2Inst);
+
     this.layers.trees.add(trunkInst, canopy1Inst, canopy2Inst);
+  }
+
+  updateTreeInstance(idx, newTotalH, newCanopyR) {
+    if (!this.treeData) return;
+    const { trunkInst, canopy1Inst, canopy2Inst, treeMeta } = this.treeData;
+    const m = treeMeta[idx];
+    if (!m) return;
+    const ratio = newTotalH / Math.max(1, m.trunkH + m.canopyH * 1.5);
+    const trunkH = m.trunkH * ratio;
+    const canopyH = m.canopyH * ratio;
+    m.currentHeight = newTotalH;
+    m.currentCanopyR = newCanopyR;
+    const dummy = new THREE.Object3D();
+    const base = PARK_Y - 0.15;
+    dummy.position.set(m.t.x, base, m.t.z);
+    dummy.rotation.set(m.tiltX, m.rotY, m.tiltZ);
+    dummy.scale.set(m.trunkS, trunkH, m.trunkS);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(m.t.x, PARK_Y + trunkH * 0.72 + canopyH * 0.35, m.t.z);
+    dummy.rotation.set(0, m.rotY, 0);
+    dummy.scale.set(newCanopyR, canopyH, newCanopyR);
+    dummy.updateMatrix();
+    canopy1Inst.setMatrixAt(idx, dummy.matrix);
+    dummy.position.set(m.t.x + m.offX, PARK_Y + trunkH * 0.72 + canopyH * 0.92, m.t.z + m.offZ);
+    dummy.rotation.set(0, m.rotY + 1.1, 0);
+    dummy.scale.set(newCanopyR * (m.archetype === 1 ? 0.65 : 0.88), canopyH * 0.85, newCanopyR * (m.archetype === 1 ? 0.65 : 0.88));
+    dummy.updateMatrix();
+    canopy2Inst.setMatrixAt(idx, dummy.matrix);
+    trunkInst.instanceMatrix.needsUpdate = true;
+    canopy1Inst.instanceMatrix.needsUpdate = true;
+    canopy2Inst.instanceMatrix.needsUpdate = true;
   }
 
   createBulletCameraMesh(accentColor) {
@@ -1120,7 +1156,7 @@ class DelhiPark3DApp {
 
     // Orient to bearing_deg
     group.rotation.y = -THREE.MathUtils.degToRad(bearingDeg);
-    return { group, sectorMat, arcMat, rayMat };
+    return { group, sectorMat, arcMat, rayMat, rayGeo };
   }
 
   buildCameras(cameras) {
@@ -1190,6 +1226,10 @@ class DelhiPark3DApp {
         data: cam,
         type,
         group: camGroup,
+        head,
+        pole,
+        poleH,
+        hitMesh,
         fovObj,
         highlightRing,
         mountY: PARK_Y + poleH,
@@ -1411,6 +1451,7 @@ class DelhiPark3DApp {
 
     this.selectedEntry = entry;
     this.selectedObstructionGroup.clear();
+    if (this.viewshedGroup) this.viewshedGroup.clear();
 
     if (entry && entry.kind === 'camera') {
       entry.highlightRing.material.opacity = 0.95;
@@ -1454,8 +1495,283 @@ class DelhiPark3DApp {
       this.flyTo(pos, tgt);
     }
 
+    if (entry && entry.kind === 'camera') this.computeViewshed(entry);
     this.renderInspector(entry);
     this.renderCameraList(document.getElementById('cam-search').value);
+  }
+
+
+  _rayCircleDist(ox, oz, dx, dz, cx, cz, r) {
+    const fx = ox - cx;
+    const fz = oz - cz;
+    const b = 2 * (fx * dx + fz * dz);
+    const c = fx * fx + fz * fz - r * r;
+    const disc = b * b - 4 * c;
+    if (disc < 0) return null;
+    const s = Math.sqrt(disc);
+    const t1 = (-b - s) / 2;
+    if (t1 > 0.2) return t1;
+    const t2 = (-b + s) / 2;
+    if (t2 > 0.2) return 0.2;
+    return null;
+  }
+
+  _raySegDist(ox, oz, dx, dz, x1, z1, x2, z2) {
+    const vx = x2 - x1;
+    const vz = z2 - z1;
+    const denom = dx * vz - dz * vx;
+    if (Math.abs(denom) < 1e-8) return null;
+    const qpx = x1 - ox;
+    const qpz = z1 - oz;
+    const t = (qpx * vz - qpz * vx) / denom;
+    const u = (qpx * dz - qpz * dx) / denom;
+    if (t > 0.2 && u >= 0 && u <= 1) return t;
+    return null;
+  }
+
+  computeViewshed(entry) {
+    if (!this.viewshedGroup) {
+      this.viewshedGroup = new THREE.Group();
+      this.scene.add(this.viewshedGroup);
+    }
+    this.viewshedGroup.clear();
+    if (!entry || entry.kind !== 'camera') return null;
+
+    const c = entry.data;
+    const ox = c.x;
+    const oz = c.z;
+    const fov = c.fov_deg || 110;
+    const rng = c.range_m || 30;
+    const brg = c.bearing_deg || 0;
+    const camY = entry.mountY || (PARK_Y + 5.0);
+    const is360 = fov >= 359;
+    const steps = is360 ? 180 : 120;
+    const startDeg = is360 ? 0 : brg - fov / 2;
+    const dAngRad = (Math.min(fov, 360) * Math.PI) / 180 / steps;
+
+    // Collect height-filtered tree obstacles
+    const trees = (this.data && this.data.trees) || [];
+    const treeObs = [];
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i];
+      if (Math.hypot(t.x - ox, t.z - oz) > rng + 8) continue;
+      const m = this.treeData && this.treeData.treeMeta[i];
+      const topH = (m && m.currentHeight) || (t.tree_height || 8.5);
+      const cr = (m && m.currentCanopyR) || t.canopy_radius || 2.5;
+      // Camera mounted higher than tree canopy top can see over it
+      if (camY > topH + 1.0) continue;
+      treeObs.push({ x: t.x, z: t.z, r: cr });
+    }
+
+    // Collect height-filtered building edge segments
+    const bldgs = (this.data && this.data.buildings) || [];
+    const bldgSegs = [];
+    for (let i = 0; i < bldgs.length; i++) {
+      const b = bldgs[i];
+      const bTop = (b.base_elev || 0) + (b.height_m || 12);
+      if (camY > bTop + 0.5) continue;
+      (b.polygons || []).forEach((poly) => {
+        const ext = poly.exterior || [];
+        for (let k = 0; k < ext.length - 1; k++) {
+          bldgSegs.push([ext[k][0], ext[k][1], ext[k + 1][0], ext[k + 1][1]]);
+        }
+      });
+    }
+
+    // Cast radial rays
+    const hitDists = new Float32Array(steps + 1);
+    const dirsX = new Float32Array(steps + 1);
+    const dirsZ = new Float32Array(steps + 1);
+    let visArea = 0;
+    let totalArea = 0;
+
+    for (let i = 0; i <= steps; i++) {
+      const deg = startDeg + (i / steps) * Math.min(fov, 360);
+      const rad = (deg * Math.PI) / 180;
+      const dx = Math.sin(rad);
+      const dz = -Math.cos(rad);
+      dirsX[i] = dx;
+      dirsZ[i] = dz;
+
+      let best = rng;
+      for (let j = 0; j < treeObs.length; j++) {
+        const o = treeObs[j];
+        const tHit = this._rayCircleDist(ox, oz, dx, dz, o.x, o.z, o.r);
+        if (tHit !== null && tHit < best) best = tHit;
+      }
+      for (let j = 0; j < bldgSegs.length; j++) {
+        const s = bldgSegs[j];
+        const bHit = this._raySegDist(ox, oz, dx, dz, s[0], s[1], s[2], s[3]);
+        if (bHit !== null && bHit < best) best = bHit;
+      }
+      hitDists[i] = best;
+
+      if (i > 0) {
+        const rAvg = 0.5 * (hitDists[i - 1] + hitDists[i]);
+        visArea += 0.5 * rAvg * rAvg * dAngRad;
+        totalArea += 0.5 * rng * rng * dAngRad;
+      }
+    }
+
+    const hidArea = Math.max(0, totalArea - visArea);
+    const visPct = totalArea > 0 ? Math.round((1000 * visArea) / totalArea) / 10 : 100;
+    const hidPct = Math.round((1000 - visPct * 10)) / 10;
+
+    // Build Visible (Green) and Blind-Spot Shadow (Red) triangle meshes
+    const y = PARK_Y + 0.14;
+    const visVerts = [];
+    const hidVerts = [];
+    for (let i = 0; i < steps; i++) {
+      const r0 = hitDists[i];
+      const r1 = hitDists[i + 1];
+      const x0 = ox + dirsX[i] * r0;
+      const z0 = oz + dirsZ[i] * r0;
+      const x1 = ox + dirsX[i + 1] * r1;
+      const z1 = oz + dirsZ[i + 1] * r1;
+      visVerts.push(ox, y, oz, x0, y, z0, x1, y, z1);
+
+      if (r0 < rng - 0.15 || r1 < rng - 0.15) {
+        const ex0 = ox + dirsX[i] * rng;
+        const ez0 = oz + dirsZ[i] * rng;
+        const ex1 = ox + dirsX[i + 1] * rng;
+        const ez1 = oz + dirsZ[i + 1] * rng;
+        hidVerts.push(x0, y, z0, ex0, y, ez0, ex1, y, ez1);
+        hidVerts.push(x0, y, z0, ex1, y, ez1, x1, y, z1);
+      }
+    }
+
+    const visGeo = new THREE.BufferGeometry();
+    visGeo.setAttribute('position', new THREE.Float32BufferAttribute(visVerts, 3));
+    const visMat = new THREE.MeshBasicMaterial({
+      color: 0x22c55e,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.viewshedGroup.add(new THREE.Mesh(visGeo, visMat));
+
+    if (hidVerts.length > 0) {
+      const hidGeo = new THREE.BufferGeometry();
+      hidGeo.setAttribute('position', new THREE.Float32BufferAttribute(hidVerts, 3));
+      const hidMat = new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        transparent: true,
+        opacity: 0.48,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      this.viewshedGroup.add(new THREE.Mesh(hidGeo, hidMat));
+    }
+
+    const stats = {
+      visible_m2: Math.round(visArea),
+      hidden_m2: Math.round(hidArea),
+      visible_pct: visPct,
+      hidden_pct: hidPct,
+      total_m2: Math.round(totalArea),
+    };
+    c.viewshed = stats;
+    return stats;
+  }
+
+  recomputeCameraObstruction(entry) {
+    const c = entry.data;
+    const trees = (this.data && this.data.trees) || [];
+    const fov = c.fov_deg || 110;
+    const rng = c.range_m || 30;
+    const brg = c.bearing_deg || 0;
+    const halfFov = fov / 2;
+    const is360 = fov >= 359;
+    const blocking = [];
+    const intervals = [];
+
+    trees.forEach((t, idx) => {
+      const dx = t.x - c.x;
+      const dz = t.z - c.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > rng) return;
+      const meta = this.treeData && this.treeData.treeMeta[idx];
+      const cr = (meta && meta.currentCanopyR) || t.canopy_radius || 2.5;
+      const ang = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+      const rel = ((ang - brg + 540) % 360) - 180;
+      const halfSpan = (Math.asin(Math.min(1, cr / Math.max(dist, 0.1))) * 180) / Math.PI;
+      if (is360 || Math.abs(rel) - halfSpan <= halfFov) {
+        blocking.push({ tree_id: t.id, dist_m: Math.round(dist * 10) / 10, x: t.x, z: t.z });
+        if (is360) {
+          const aLo = (ang - halfSpan + 360) % 360;
+          const aHi = (ang + halfSpan + 360) % 360;
+          if (aLo <= aHi) intervals.push([aLo, aHi]);
+          else {
+            intervals.push([aLo, 360]);
+            intervals.push([0, aHi]);
+          }
+        } else {
+          const lo = Math.max(-halfFov, rel - halfSpan);
+          const hi = Math.min(halfFov, rel + halfSpan);
+          if (hi > lo) intervals.push([lo, hi]);
+        }
+      }
+    });
+
+    intervals.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const [lo, hi] of intervals) {
+      if (!merged.length || lo > merged[merged.length - 1][1]) merged.push([lo, hi]);
+      else merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], hi);
+    }
+    const occDeg = merged.reduce((s, [lo, hi]) => s + (hi - lo), 0);
+    const occPct = Math.round((1000 * occDeg) / Math.max(fov, 1)) / 10;
+    blocking.sort((a, b) => a.dist_m - b.dist_m);
+    const nearest = blocking.length ? blocking[0].dist_m : null;
+
+    let severity = 'Clear';
+    if (occPct >= 50 || (nearest !== null && nearest <= 6.0)) severity = 'Severe';
+    else if (occPct >= 20 || blocking.length >= 4) severity = 'Moderate';
+    else if (blocking.length > 0) severity = 'Minor';
+
+    c.obstruction = {
+      severity,
+      trees_in_fov: blocking.length,
+      nearest_tree_m: nearest,
+      fov_blocked_pct: occPct,
+      blocking_trees: blocking,
+    };
+
+    this.selectedObstructionGroup.clear();
+    if (blocking.length > 0) {
+      const rayPts = [];
+      const treeRingGeo = new THREE.RingGeometry(1.9, 2.5, 20);
+      treeRingGeo.rotateX(-Math.PI / 2);
+      const treeRingMat = new THREE.MeshBasicMaterial({
+        color: 0xef4444,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9,
+      });
+      blocking.forEach((bt) => {
+        rayPts.push(new THREE.Vector3(c.x, entry.mountY, c.z));
+        rayPts.push(new THREE.Vector3(bt.x, PARK_Y + 3.5, bt.z));
+        const tr = new THREE.Mesh(treeRingGeo, treeRingMat);
+        tr.position.set(bt.x, PARK_Y + 0.18, bt.z);
+        this.selectedObstructionGroup.add(tr);
+      });
+      const rayGeo = new THREE.BufferGeometry().setFromPoints(rayPts);
+      const rayMat = new THREE.LineBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85 });
+      this.selectedObstructionGroup.add(new THREE.LineSegments(rayGeo, rayMat));
+    }
+    const vs = this.computeViewshed(entry);
+    if (vs) {
+      const pEl = document.getElementById('lbl-vs-pct');
+      const bEl = document.getElementById('bar-vs-vis');
+      const vEl = document.getElementById('lbl-vs-vis');
+      const hEl = document.getElementById('lbl-vs-hid');
+      if (pEl) pEl.textContent = `${vs.visible_pct}% vis`;
+      if (bEl) bEl.style.width = `${vs.visible_pct}%`;
+      if (vEl) vEl.textContent = `Visible: ${vs.visible_m2} m² (${vs.visible_pct}%)`;
+      if (hEl) hEl.textContent = `Hidden: ${vs.hidden_m2} m² (${vs.hidden_pct}%)`;
+    }
+    return c.obstruction;
   }
 
   renderInspector(entry) {
@@ -1491,17 +1807,35 @@ class DelhiPark3DApp {
       const sevColor = sevColors[obs.severity] || '#94a3b8';
 
       body.innerHTML = `
+        <div class="slider-box">
+          <div class="slider-header">CCTV Direction (Bearing) <span id="lbl-cam-brg">${Math.round(c.bearing_deg || 0)}°</span></div>
+          <input id="sl-cam-brg" type="range" min="0" max="360" step="1" value="${Math.round(c.bearing_deg || 0)}" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-header">CCTV Mount Height <span id="lbl-cam-h">${(entry.poleH || 5.0).toFixed(1)} m</span></div>
+          <input id="sl-cam-h" type="range" min="2" max="20" step="0.5" value="${(entry.poleH || 5.0).toFixed(1)}" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-header">Viewshed (Visible vs Blind Spot) <span id="lbl-vs-pct">${c.viewshed ? c.viewshed.visible_pct + '% vis' : '—'}</span></div>
+          <div style="height:8px;border-radius:4px;overflow:hidden;background:#ef4444;border:1px solid rgba(148,163,184,0.35);">
+            <div id="bar-vs-vis" style="height:100%;width:${c.viewshed ? c.viewshed.visible_pct : 100}%;background:#22c55e;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;">
+            <span id="lbl-vs-vis" style="color:#16a34a;font-weight:600;">Visible: ${c.viewshed ? c.viewshed.visible_m2 + ' m² (' + c.viewshed.visible_pct + '%)' : '—'}</span>
+            <span id="lbl-vs-hid" style="color:#dc2626;font-weight:600;">Hidden: ${c.viewshed ? c.viewshed.hidden_m2 + ' m² (' + c.viewshed.hidden_pct + '%)' : '—'}</span>
+          </div>
+        </div>
         <div class="kv-grid">
           <div class="kv-item">
             <div class="kv-k">Tree Obstruction</div>
-            <div class="kv-v" style="color:${sevColor}">${obs.severity} (${obs.fov_blocked_pct}%)</div>
+            <div class="kv-v" id="insp-obs-sev" style="color:${sevColor}">${obs.severity} (${obs.fov_blocked_pct}%)</div>
           </div>
           <div class="kv-item">
             <div class="kv-k">Trees in FOV / Nearest</div>
-            <div class="kv-v">${obs.trees_in_fov} trees · ${obs.nearest_tree_m != null ? obs.nearest_tree_m + ' m' : '—'}</div>
+            <div class="kv-v" id="insp-obs-cnt">${obs.trees_in_fov} trees · ${obs.nearest_tree_m != null ? obs.nearest_tree_m + ' m' : '—'}</div>
           </div>
           <div class="kv-item"><div class="kv-k">FOV / Range</div><div class="kv-v">${c.fov_deg}° · ${c.range_m} m</div></div>
-          <div class="kv-item"><div class="kv-k">Bearing</div><div class="kv-v">${c.bearing_deg != null ? c.bearing_deg.toFixed(1) + '°' : '360°'}</div></div>
+          <div class="kv-item"><div class="kv-k">Bearing</div><div class="kv-v" id="insp-cam-brg">${c.bearing_deg != null ? c.bearing_deg.toFixed(1) + '°' : '360°'}</div></div>
           <div class="kv-item"><div class="kv-k">Resolution</div><div class="kv-v">${c.resolution || '—'}</div></div>
           <div class="kv-item"><div class="kv-k">IR / Night</div><div class="kv-v">${c.ir || 'Yes'}</div></div>
           <div class="kv-item"><div class="kv-k">Coverage</div><div class="kv-v">${c.coverage_m2 ? c.coverage_m2 + ' m²' : '—'}</div></div>
@@ -1512,6 +1846,49 @@ class DelhiPark3DApp {
         </div>
       `;
 
+      const slBrg = document.getElementById('sl-cam-brg');
+      slBrg.addEventListener('input', () => {
+        const deg = parseFloat(slBrg.value);
+        c.bearing_deg = deg;
+        const rad = -THREE.MathUtils.degToRad(deg);
+        if (entry.head) entry.head.rotation.y = rad;
+        if (entry.fovObj && entry.fovObj.group) entry.fovObj.group.rotation.y = rad;
+        document.getElementById('lbl-cam-brg').textContent = `${Math.round(deg)}°`;
+        document.getElementById('insp-cam-brg').textContent = `${deg.toFixed(1)}°`;
+        const newObs = this.recomputeCameraObstruction(entry);
+        const sevEl = document.getElementById('insp-obs-sev');
+        const cntEl = document.getElementById('insp-obs-cnt');
+        if (sevEl) {
+          sevEl.textContent = `${newObs.severity} (${newObs.fov_blocked_pct}%)`;
+          sevEl.style.color = sevColors[newObs.severity] || '#94a3b8';
+        }
+        if (cntEl) cntEl.textContent = `${newObs.trees_in_fov} trees · ${newObs.nearest_tree_m != null ? newObs.nearest_tree_m + ' m' : '—'}`;
+        this.renderCameraList(document.getElementById('cam-search').value);
+      });
+
+      const slCamH = document.getElementById('sl-cam-h');
+      slCamH.addEventListener('input', () => {
+        const newH = parseFloat(slCamH.value);
+        const baseH = entry.type === 'pano' ? 6.0 : 5.0;
+        entry.poleH = newH;
+        entry.mountY = PARK_Y + newH;
+        if (entry.pole) {
+          entry.pole.scale.y = newH / baseH;
+          entry.pole.position.y = PARK_Y + newH / 2;
+        }
+        if (entry.head) entry.head.position.y = PARK_Y + newH;
+        if (entry.hitMesh) entry.hitMesh.position.y = PARK_Y + newH / 2;
+        if (entry.fovObj && entry.fovObj.rayGeo) {
+          const posAttr = entry.fovObj.rayGeo.attributes.position;
+          for (let i = 0; i < posAttr.count; i += 2) {
+            posAttr.setY(i, PARK_Y + newH);
+          }
+          posAttr.needsUpdate = true;
+        }
+        document.getElementById('lbl-cam-h').textContent = `${newH.toFixed(1)} m`;
+        this.recomputeCameraObstruction(entry);
+      });
+
       const povBtn = document.createElement('button');
       povBtn.className = 'primary-btn';
       povBtn.textContent = 'View from Camera POV';
@@ -1521,36 +1898,100 @@ class DelhiPark3DApp {
       const g = entry.data;
       badge.textContent = 'Entry / Exit Gate';
       badge.style.background = '#eab30828';
-      badge.style.color = '#eab308';
+      badge.style.color = '#ca8a04';
       title.textContent = g.name;
       sub.textContent = g.park_name || 'Delhi Park';
-      body.innerHTML = `<div class="kv-grid"><div class="kv-item full"><div class="kv-k">Local Metric Pos</div><div class="kv-v">${g.x.toFixed(1)}m E, ${(-g.z).toFixed(1)}m N</div></div></div>`;
+      const curS = entry.group ? entry.group.scale.y : 1;
+      body.innerHTML = `
+        <div class="slider-box">
+          <div class="slider-header">Gate Height Scale <span id="lbl-gate-h">${curS.toFixed(2)}x</span></div>
+          <input id="sl-gate-h" type="range" min="0.5" max="3.0" step="0.1" value="${curS.toFixed(2)}" />
+        </div>
+        <div class="kv-grid"><div class="kv-item full"><div class="kv-k">Local Metric Pos</div><div class="kv-v">${g.x.toFixed(1)}m E, ${(-g.z).toFixed(1)}m N</div></div></div>
+      `;
+      document.getElementById('sl-gate-h').addEventListener('input', (ev) => {
+        const s = parseFloat(ev.target.value);
+        if (entry.group) entry.group.scale.y = s;
+        document.getElementById('lbl-gate-h').textContent = `${s.toFixed(2)}x`;
+      });
     } else if (entry.kind === 'pole') {
       const p = entry.data;
       badge.textContent = 'High Mast Pole';
       badge.style.background = '#fb718528';
-      badge.style.color = '#fb7185';
+      badge.style.color = '#e11d48';
       title.textContent = p.name;
       sub.textContent = p.park_name || 'Delhi Park';
+      const curS = entry.group ? entry.group.scale.y : 1;
       body.innerHTML = `
+        <div class="slider-box">
+          <div class="slider-header">Pole Height Scale <span id="lbl-pole-h">${curS.toFixed(2)}x</span></div>
+          <input id="sl-pole-h" type="range" min="0.5" max="2.5" step="0.1" value="${curS.toFixed(2)}" />
+        </div>
         <div class="kv-grid">
           <div class="kv-item full"><div class="kv-k">Remarks</div><div class="kv-v">${p.remarks || '—'}</div></div>
         </div>
       `;
+      document.getElementById('sl-pole-h').addEventListener('input', (ev) => {
+        const s = parseFloat(ev.target.value);
+        if (entry.group) entry.group.scale.y = s;
+        document.getElementById('lbl-pole-h').textContent = `${s.toFixed(2)}x`;
+      });
     } else if (entry.kind === 'building') {
       const b = entry.data;
       badge.textContent = 'Building';
       badge.style.background = '#38bdf828';
-      badge.style.color = '#38bdf8';
+      badge.style.color = '#0284c7';
       title.textContent = b.name || 'Building';
       sub.textContent = b.building_use || 'Structure';
+      const curH = b.height_m || 12;
       body.innerHTML = `
+        <div class="slider-box">
+          <div class="slider-header">Building Height <span id="lbl-bldg-h">${curH.toFixed(1)} m</span></div>
+          <input id="sl-bldg-h" type="range" min="2" max="120" step="0.5" value="${curH.toFixed(1)}" />
+        </div>
         <div class="kv-grid">
-          <div class="kv-item"><div class="kv-k">Height</div><div class="kv-v">${b.height_m} m</div></div>
-          <div class="kv-item"><div class="kv-k">Floors</div><div class="kv-v">${b.floors || '—'}</div></div>
+          <div class="kv-item"><div class="kv-k">Height</div><div class="kv-v" id="insp-bldg-h">${curH.toFixed(1)} m</div></div>
+          <div class="kv-item"><div class="kv-k">Floors</div><div class="kv-v">${b.floors || Math.max(1, Math.round(curH / 3.2))}</div></div>
           <div class="kv-item full"><div class="kv-k">Building Use</div><div class="kv-v">${b.building_use || '—'}</div></div>
         </div>
       `;
+      document.getElementById('sl-bldg-h').addEventListener('input', (ev) => {
+        const newH = parseFloat(ev.target.value);
+        b.height_m = newH;
+        document.getElementById('lbl-bldg-h').textContent = `${newH.toFixed(1)} m`;
+        document.getElementById('insp-bldg-h').textContent = `${newH.toFixed(1)} m`;
+        if (entry.mesh && entry.origH) entry.mesh.scale.y = newH / entry.origH;
+      });
+    } else if (entry.kind === 'tree') {
+      const m = entry.meta;
+      const curH = m.currentHeight || (m.trunkH + m.canopyH * 1.5);
+      const curR = m.currentCanopyR || m.canopyR;
+      badge.textContent = 'Tree';
+      badge.style.background = '#22c55e28';
+      badge.style.color = '#16a34a';
+      title.textContent = `Tree #${entry.data.id}`;
+      sub.textContent = (entry.data.species || 'deciduous').toUpperCase();
+      body.innerHTML = `
+        <div class="slider-box">
+          <div class="slider-header">Tree Height <span id="lbl-tree-h">${curH.toFixed(1)} m</span></div>
+          <input id="sl-tree-h" type="range" min="2" max="30" step="0.5" value="${curH.toFixed(1)}" />
+        </div>
+        <div class="slider-box">
+          <div class="slider-header">Canopy Radius <span id="lbl-tree-r">${curR.toFixed(1)} m</span></div>
+          <input id="sl-tree-r" type="range" min="1" max="10" step="0.2" value="${curR.toFixed(1)}" />
+        </div>
+      `;
+      const slTH = document.getElementById('sl-tree-h');
+      const slTR = document.getElementById('sl-tree-r');
+      const applyTree = () => {
+        const nh = parseFloat(slTH.value);
+        const nr = parseFloat(slTR.value);
+        document.getElementById('lbl-tree-h').textContent = `${nh.toFixed(1)} m`;
+        document.getElementById('lbl-tree-r').textContent = `${nr.toFixed(1)} m`;
+        this.updateTreeInstance(entry.idx, nh, nr);
+      };
+      slTH.addEventListener('input', applyTree);
+      slTR.addEventListener('input', applyTree);
     } else if (entry.kind === 'furniture') {
       const f = entry.data;
       badge.textContent = 'Street Furniture';
@@ -1740,8 +2181,13 @@ class DelhiPark3DApp {
 
       const hits = this.raycaster.intersectObjects(this.pickables, false);
       if (hits.length > 0) {
-        const entry = hits[0].object.userData.entry;
-        if (entry) this.selectEntry(entry, false);
+        const hit = hits[0];
+        if (hit.object.userData.isTreeInst && hit.instanceId != null && this.treeData) {
+          const m = this.treeData.treeMeta[hit.instanceId];
+          this.selectEntry({ kind: 'tree', idx: hit.instanceId, data: m.t, meta: m }, false);
+        } else if (hit.object.userData.entry) {
+          this.selectEntry(hit.object.userData.entry, false);
+        }
       }
     });
   }
