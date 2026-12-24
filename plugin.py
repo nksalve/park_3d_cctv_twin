@@ -32,16 +32,16 @@ class Park3DCCTVPlugin:
 
     def initGui(self):
         icon_path = os.path.join(self.plugin_dir, "icon.png")
-        self.action = QAction(QIcon(icon_path), "Park 3D & CCTV Twin", self.iface.mainWindow())
+        self.action = QAction(QIcon(icon_path), "3D City and CCTV Planner", self.iface.mainWindow())
         self.action.setToolTip("Export layers to 3D Park & CCTV Twin with Tree Obstruction Analysis")
         self.action.triggered.connect(self.run)
         self.iface.addToolBarIcon(self.action)
-        self.iface.addPluginToWebMenu("&Park 3D & CCTV Twin", self.action)
+        self.iface.addPluginToWebMenu("&3D City and CCTV Planner", self.action)
 
     def unload(self):
         if self.action is not None:
             self.iface.removeToolBarIcon(self.action)
-            self.iface.removePluginWebMenu("&Park 3D & CCTV Twin", self.action)
+            self.iface.removePluginWebMenu("&3D City and CCTV Planner", self.action)
         self._stop_server()
 
     def _stop_server(self):
@@ -52,8 +52,8 @@ class Park3DCCTVPlugin:
             except (OSError, RuntimeError) as exc:
                 QgsMessageLog.logMessage(
                     f"Server shutdown warning: {exc}",
-                    "Park 3D & CCTV Twin",
-                    Qgis.Warning,
+                    "3D City and CCTV Planner",
+                    Qgis.MessageLevel.Warning,
                 )
             self._server = None
             self._server_dir = None
@@ -86,7 +86,7 @@ class Park3DCCTVPlugin:
             f"(UTM EPSG:{summary['utm_epsg']}) | Obstruction: {sev['Severe']} Severe, "
             f"{sev['Moderate']} Moderate, {sev['Clear']} Clear"
         )
-        self.iface.messageBar().pushMessage("Park 3D & CCTV Twin", msg, level=Qgis.Success, duration=8)
+        self.iface.messageBar().pushMessage("3D City and CCTV Planner", msg, level=Qgis.MessageLevel.Success, duration=8)
 
         if cfg.get("open_browser", True):
             self._serve_and_open(out_dir)

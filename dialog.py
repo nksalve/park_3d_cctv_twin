@@ -26,16 +26,10 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.core import QgsProject, QgsRasterLayer, QgsWkbTypes
 
-try:
-    _MATCH_CONTAINS = Qt.MatchFlag.MatchContains
-    _CASE_INSENSITIVE = Qt.CaseSensitivity.CaseInsensitive
-    _POPUP_COMPLETION = QCompleter.CompletionMode.PopupCompletion
-    _NO_INSERT = QComboBox.InsertPolicy.NoInsert
-except AttributeError:
-    _MATCH_CONTAINS = Qt.MatchContains
-    _CASE_INSENSITIVE = Qt.CaseInsensitive
-    _POPUP_COMPLETION = QCompleter.PopupCompletion
-    _NO_INSERT = QComboBox.NoInsert
+_MATCH_CONTAINS = Qt.MatchFlag.MatchContains
+_CASE_INSENSITIVE = Qt.CaseSensitivity.CaseInsensitive
+_POPUP_COMPLETION = QCompleter.CompletionMode.PopupCompletion
+_NO_INSERT = QComboBox.InsertPolicy.NoInsert
 
 
 DIALOG_STYLE = """
@@ -255,14 +249,14 @@ class Park3DCCTVDialog(QDialog):
     def _wrap_scroll(self, widget):
         sc = QScrollArea()
         sc.setWidgetResizable(True)
-        sc.setFrameShape(QScrollArea.Shape.NoFrame if hasattr(QScrollArea, "Shape") else QScrollArea.NoFrame)
+        sc.setFrameShape(QScrollArea.Shape.NoFrame)
         sc.setWidget(widget)
         return sc
 
     def _new_form(self, title):
         grp = QGroupBox(title)
         form = QFormLayout(grp)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight if hasattr(Qt, "AlignmentFlag") else Qt.AlignRight)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
         form.setVerticalSpacing(10)
         form.setHorizontalSpacing(14)
         return grp, form
@@ -286,7 +280,7 @@ class Park3DCCTVDialog(QDialog):
         t1 = QWidget()
         l1 = QVBoxLayout(t1)
         g_c, fc = self._new_form("CCTV & Security (PointZ)")
-        self.cb_cctv = SearchableLayerCombo(QgsWkbTypes.PointGeometry)
+        self.cb_cctv = SearchableLayerCombo(QgsWkbTypes.GeometryType.PointGeometry)
         self.f_no = SearchableFieldCombo()
         self.f_type = SearchableFieldCombo()
         self.f_mh = SearchableFieldCombo()
@@ -320,7 +314,7 @@ class Park3DCCTVDialog(QDialog):
         l1.addWidget(g_c)
 
         g_t, ft = self._new_form("Vegetation & Trees (PointZ)")
-        self.cb_trees = SearchableLayerCombo(QgsWkbTypes.PointGeometry)
+        self.cb_trees = SearchableLayerCombo(QgsWkbTypes.GeometryType.PointGeometry)
         self.f_ts = SearchableFieldCombo()
         self.f_th = SearchableFieldCombo()
         self.f_tc = SearchableFieldCombo()
@@ -350,7 +344,7 @@ class Park3DCCTVDialog(QDialog):
         l2.addWidget(g_d)
 
         g_b, fb = self._new_form("Buildings & Structures (Polygon)")
-        self.cb_bldg = SearchableLayerCombo(QgsWkbTypes.PolygonGeometry)
+        self.cb_bldg = SearchableLayerCombo(QgsWkbTypes.GeometryType.PolygonGeometry)
         self.f_bid = SearchableFieldCombo()
         self.f_bn = SearchableFieldCombo()
         self.f_be = SearchableFieldCombo()
@@ -379,14 +373,14 @@ class Park3DCCTVDialog(QDialog):
         l2.addWidget(g_b)
 
         g_p, fp = self._new_form("Parks / Boundaries (Polygon)")
-        self.cb_parks = SearchableLayerCombo(QgsWkbTypes.PolygonGeometry)
+        self.cb_parks = SearchableLayerCombo(QgsWkbTypes.GeometryType.PolygonGeometry)
         self.f_park_name = SearchableFieldCombo()
         fp.addRow("Parks / Boundary Layer:", self.cb_parks)
         fp.addRow("Park / Area Name Field:", self.f_park_name)
         l2.addWidget(g_p)
 
         g_w, fw = self._new_form("Water Bodies (PolygonZ)")
-        self.cb_water = SearchableLayerCombo(QgsWkbTypes.PolygonGeometry)
+        self.cb_water = SearchableLayerCombo(QgsWkbTypes.GeometryType.PolygonGeometry)
         self.f_wn = SearchableFieldCombo()
         self.f_wt = SearchableFieldCombo()
         self.f_ws = SearchableFieldCombo()
@@ -404,7 +398,7 @@ class Park3DCCTVDialog(QDialog):
         t3 = QWidget()
         l3 = QVBoxLayout(t3)
         g_r, fr = self._new_form("Transportation — Roads, Bridges & Rail (PolylineZ)")
-        self.cb_roads = SearchableLayerCombo(QgsWkbTypes.LineGeometry)
+        self.cb_roads = SearchableLayerCombo(QgsWkbTypes.GeometryType.LineGeometry)
         self.f_rn = SearchableFieldCombo()
         self.f_rc = SearchableFieldCombo()
         self.f_rw = SearchableFieldCombo()
@@ -415,10 +409,10 @@ class Park3DCCTVDialog(QDialog):
         self.f_rl = SearchableFieldCombo()
         self.f_rz = SearchableFieldCombo()
         self.f_rd = SearchableFieldCombo()
-        self.cb_bridges = SearchableLayerCombo(QgsWkbTypes.LineGeometry)
+        self.cb_bridges = SearchableLayerCombo(QgsWkbTypes.GeometryType.LineGeometry)
         self.f_bre = SearchableFieldCombo()
         self.f_brw = SearchableFieldCombo()
-        self.cb_walls = SearchableLayerCombo(QgsWkbTypes.LineGeometry)
+        self.cb_walls = SearchableLayerCombo(QgsWkbTypes.GeometryType.LineGeometry)
         self.f_wh = SearchableFieldCombo()
 
         fr.addRow("Roads / Rail Layer (Line):", self.cb_roads)
@@ -437,7 +431,7 @@ class Park3DCCTVDialog(QDialog):
         l3.addWidget(g_r)
 
         g_lt, flt = self._new_form("Street Lighting & Gates (PointZ)")
-        self.cb_poles = SearchableLayerCombo(QgsWkbTypes.PointGeometry)
+        self.cb_poles = SearchableLayerCombo(QgsWkbTypes.GeometryType.PointGeometry)
         self.f_pid = SearchableFieldCombo()
         self.f_pt = SearchableFieldCombo()
         self.f_ph = SearchableFieldCombo()
@@ -446,7 +440,7 @@ class Park3DCCTVDialog(QDialog):
         self.f_pba = SearchableFieldCombo()
         self.f_ptr = SearchableFieldCombo()
         self.f_pwk = SearchableFieldCombo()
-        self.cb_gates = SearchableLayerCombo(QgsWkbTypes.PointGeometry)
+        self.cb_gates = SearchableLayerCombo(QgsWkbTypes.GeometryType.PointGeometry)
 
         flt.addRow("Light Poles Layer (Point):", self.cb_poles)
         flt.addRow("Pole ID (pole_id):", self.f_pid)
@@ -461,7 +455,7 @@ class Park3DCCTVDialog(QDialog):
         l3.addWidget(g_lt)
 
         g_f, ff = self._new_form("City Furniture & Traffic (PointZ)")
-        self.cb_furn = SearchableLayerCombo(QgsWkbTypes.PointGeometry)
+        self.cb_furn = SearchableLayerCombo(QgsWkbTypes.GeometryType.PointGeometry)
         self.f_fn = SearchableFieldCombo()
         self.f_ft = SearchableFieldCombo()
         self.f_fh = SearchableFieldCombo()
@@ -581,14 +575,14 @@ class Park3DCCTVDialog(QDialog):
             if not hasattr(lyr, "geometryType"):
                 continue
             gt = lyr.geometryType()
-            if gt == QgsWkbTypes.PolygonGeometry:
+            if gt == QgsWkbTypes.GeometryType.PolygonGeometry:
                 if any(k in name for k in ("bldg", "build", "house", "struct")):
                     self.cb_bldg.setLayer(lyr)
                 elif any(k in name for k in ("water", "river", "lake", "pond", "canal")):
                     self.cb_water.setLayer(lyr)
                 elif any(k in name for k in ("park", "bound", "zone", "green")):
                     self.cb_parks.setLayer(lyr)
-            elif gt == QgsWkbTypes.LineGeometry:
+            elif gt == QgsWkbTypes.GeometryType.LineGeometry:
                 if any(k in name for k in ("bridge", "flyover", "viaduct")):
                     self.cb_bridges.setLayer(lyr)
                 elif any(k in name for k in ("wall", "fence")):
@@ -597,7 +591,7 @@ class Park3DCCTVDialog(QDialog):
                     self.cb_util.setLayer(lyr)
                 elif any(k in name for k in ("road", "street", "highway", "rail", "transport")):
                     self.cb_roads.setLayer(lyr)
-            elif gt == QgsWkbTypes.PointGeometry:
+            elif gt == QgsWkbTypes.GeometryType.PointGeometry:
                 if "tree" in name:
                     self.cb_trees.setLayer(lyr)
                 elif any(k in name for k in ("cctv", "camera", "proposed", "bullet", "dome", "360", "ptz")):

@@ -99,9 +99,9 @@ def _iter_points(geom):
     if geom is None or geom.isEmpty():
         return
     flat = QgsWkbTypes.flatType(geom.wkbType())
-    if flat == QgsWkbTypes.Point:
+    if flat == QgsWkbTypes.Type.Point:
         yield geom.asPoint()
-    elif flat == QgsWkbTypes.MultiPoint:
+    elif flat == QgsWkbTypes.Type.MultiPoint:
         for pt in geom.asMultiPoint():
             yield pt
     else:
@@ -603,7 +603,7 @@ def export_to_3d_twin(config, plugin_dir, progress_cb=None):
         f_ud = config.get("util_diam_field")
         f_um = config.get("util_mat_field")
         uid = 1
-        is_line = lyr.geometryType() == QgsWkbTypes.LineGeometry
+        is_line = lyr.geometryType() == QgsWkbTypes.GeometryType.LineGeometry
         for feat in lyr.getFeatures(make_req(lyr)):
             g = QgsGeometry(feat.geometry())
             if g.isEmpty():
@@ -743,8 +743,10 @@ def export_to_3d_twin(config, plugin_dir, progress_cb=None):
     out_dir = config["output_dir"]
     os.makedirs(out_dir, exist_ok=True)
     web_src = os.path.join(plugin_dir, "web")
-    for fname in ("index.html", "style.css", "app.js"):
-        shutil.copy2(os.path.join(web_src, fname), os.path.join(out_dir, fname))
+    for fname in ("index.html", "style.css", "app.js", "delhi_parks_catalog.json"):
+        src_f = os.path.join(web_src, fname)
+        if os.path.exists(src_f):
+            shutil.copy2(src_f, os.path.join(out_dir, fname))
 
     data_out = {
         "meta": {
